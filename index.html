@@ -12,7 +12,6 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       touch-action: none;
     }
-    /* Android Chrome/WebView-ban a display:none leállíthatja a videó dekódolást, ezért 1x1 láthatatlan */
     #video {
       position: fixed; top: 0; left: 0;
       width: 1px; height: 1px; opacity: 0; pointer-events: none;
@@ -94,7 +93,6 @@
       const undoBtn = document.getElementById('undoBtn');
       const clearBtn = document.getElementById('clearBtn');
 
-      // Beégetett kézváz összekötések (így nem függ külső drawing_utils exporttól)
       const HAND_CONNECTIONS = [
         [0,1],[1,2],[2,3],[3,4],
         [0,5],[5,6],[6,7],[7,8],
@@ -103,7 +101,6 @@
         [13,17],[17,18],[18,19],[19,20],[0,17]
       ];
 
-      // D-moll blues/rock skála (pontosan tartalmazza a videó D3, Eb3, D4, G4 hangjait)
       const SCALE = [
         { name: 'D3',  freq: 146.83 },
         { name: 'Eb3', freq: 155.56 },
@@ -126,7 +123,6 @@
       function resize() {
         cw = window.innerWidth;
         ch = window.innerHeight;
-        // S26 Ultra QHD+ kijelzőn 2x-es DPR plafon: tűéles kép, de stabil 60 FPS
         dpr = Math.min(window.devicePixelRatio || 1, 2);
         canvas.width = Math.round(cw * dpr);
         canvas.height = Math.round(ch * dpr);
@@ -166,7 +162,6 @@
 
           distCurve = makeDistortionCurve(14);
 
-          // Rövid pengető-zaj puffer (25 ms)
           const len = Math.floor(audioCtx.sampleRate * 0.025);
           noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
           const data = noiseBuffer.getChannelData(0);
@@ -205,7 +200,6 @@
         g2.gain.value = 0.35;
         gSub.gain.value = distortedMode ? 0.25 : 0.12;
 
-        // Pengető-kattanás (pick transient)
         const noise = audioCtx.createBufferSource();
         noise.buffer = noiseBuffer;
         const pickFilter = audioCtx.createBiquadFilter();
@@ -215,7 +209,6 @@
         const pickGain = audioCtx.createGain();
         pickGain.gain.value = 0.7 * velocity;
 
-        // Erősítő lánc: előfok -> torzító -> hangfal szűrő -> hangerő burkoló
         const preGain = audioCtx.createGain();
         preGain.gain.value = distortedMode ? 1.8 : 0.65;
 
@@ -290,7 +283,6 @@
         return { vw, vh, drawW, drawH, offsetX, offsetY };
       }
 
-      // 1:1 tükrözött koordináta-leképezés a videóhoz igazítva
       function toScreen(lm, t) {
         return {
           x: t.offsetX + (1 - lm.x) * t.drawW,
@@ -327,7 +319,7 @@
       }
 
       function spawnSparks(x, y, dx, dy, freq, vel) {
-        const isWarm = freq < 210; // mélyebb húrok (pl. D3): arany-narancs; magasabbak: elektromos fehér-kék
+        const isWarm = freq < 210;
         const count = Math.round(28 + vel * 30);
         const baseAngle = Math.atan2(dy, dx);
 
@@ -364,7 +356,6 @@
           if (usedKeys.has(key)) key += `_${i}`;
           usedKeys.add(key);
 
-          // Tenyérmérethez normalizált csippentés (bármilyen távolságból pontos!)
           const palm = Math.max(dist(pts[0], pts[9]), 24);
           const pinchRatio = dist(pts[4], pts[8]) / palm;
           const wasPinching = !!pinchState[key];
@@ -396,7 +387,6 @@
         const now = performance.now();
         const pinchingHands = hands.filter(h => h.isPinching);
 
-        // 1) Húr kifeszítése 2 csippentéssel
         if (pinchingHands.length === 2) {
           const p1 = pinchingHands[0].pinchPoint;
           const p2 = pinchingHands[1].pinchPoint;
@@ -406,7 +396,6 @@
             isStretching = true;
             draft = { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, note: noteFromLength(d) };
           } else if (isStretching && draft) {
-            // Finom simítás remegés ellen
             draft.x1 += (p1.x - draft.x1) * 0.5;
             draft.y1 += (p1.y - draft.y1) * 0.5;
             draft.x2 += (p2.x - draft.x2) * 0.5;
@@ -414,10 +403,8 @@
             draft.note = noteFromLength(dist({ x: draft.x1, y: draft.y1 }, { x: draft.x2, y: draft.y2 }));
           }
         } else if (isStretching && draft) {
-          // Elengedés -> húr rögzítése a levegőben
           const len = Math.hypot(draft.x2 - draft.x1, draft.y2 - draft.y1);
           if (len > 65) {
-            // A felső végpont legyen x1,y1 a címke szép elhelyezéséhez
             const flip = draft.y2 < draft.y1;
             strings.push({
               x1: flip ? draft.x2 : draft.x1,
@@ -437,7 +424,6 @@
           draft = null;
         }
 
-        // 2) Pengetés érzékelése (csak ha épp nem húrt feszítünk)
         const maxJump = Math.max(cw, ch) * 0.35;
         for (const h of hands) {
           const prev = prevTips[h.key];
@@ -507,14 +493,12 @@
         ctx.setLineDash([]);
         ctx.shadowBlur = 0;
 
-        // Végpont pöttyök
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
         ctx.arc(x1, y1, 3.2, 0, Math.PI * 2);
         ctx.arc(x2, y2, 3.2, 0, Math.PI * 2);
         ctx.fill();
 
-        // Hang neve a felső végpont fölött
         const topX = y1 <= y2 ? x1 : x2;
         const topY = Math.min(y1, y2) - 10;
         ctx.font = '600 13px -apple-system, sans-serif';
@@ -527,7 +511,6 @@
       function render() {
         requestAnimationFrame(render);
 
-        // 1) Tükrözött videó háttér
         if (video.readyState >= 2) {
           const t = getCoverTransform();
           ctx.save();
@@ -540,7 +523,6 @@
           ctx.fillRect(0, 0, cw, ch);
         }
 
-        // 2) Finom fehér kézváz és csippentés karika
         for (const h of latestHands) {
           ctx.save();
           ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
@@ -569,12 +551,10 @@
           ctx.restore();
         }
 
-        // 3) Kifeszítés alatt álló húr
         if (isStretching && draft) {
           drawStringCurve(draft.x1, draft.y1, draft.x2, draft.y2, 0, 0, 0.5, draft.note.name, true);
         }
 
-        // 4) Rögzített húrok fizikája és rajzolása
         for (const s of strings) {
           if (s.amp > 0.15) {
             s.amp *= 0.90;
@@ -588,7 +568,6 @@
           drawStringCurve(s.x1, s.y1, s.x2, s.y2, s.amp, s.phase, s.glow, s.note.name, false);
         }
 
-        // 5) Szikra részecskék (additív fénnyel)
         if (sparks.length > 0) {
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
@@ -599,7 +578,7 @@
             p.x += p.vx;
             p.y += p.vy;
             p.vx *= 0.95;
-            p.vy = p.vy * 0.95 + 0.24; // enyhe gravitáció
+            p.vy = p.vy * 0.95 + 0.24;
             p.life -= p.decay;
 
             if (p.life <= 0) {
@@ -643,6 +622,10 @@
           statusMsg.textContent = 'Hangmotor és kamera indítása...';
           initAudio();
 
+          if (typeof Hands === 'undefined') {
+            throw new Error('A MediaPipe kézkövető nem töltődött be. Frissíts rá az oldalra!');
+          }
+
           const stream = await navigator.mediaDevices.getUserMedia({
             video: {
               facingMode: 'user',
@@ -674,7 +657,7 @@
           processVideoFrame();
         } catch (err) {
           startBtn.disabled = false;
-          statusMsg.textContent = 'Hiba: ' + (err.message || 'Nem sikerült a kamera elérése. HTTPS vagy localhost szükséges!');
+          statusMsg.textContent = 'Hiba: ' + (err.message || 'Nem sikerült a kamera elérése.');
         }
       });
 
@@ -685,4 +668,6 @@
       undoBtn.addEventListener('click', () => strings.pop());
       clearBtn.addEventListener('click', () => { strings.length = 0; });
     })();
-  </script
+  </script>
+</body>
+</html>
